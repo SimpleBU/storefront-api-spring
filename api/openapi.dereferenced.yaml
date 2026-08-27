@@ -1,0 +1,2360 @@
+openapi: 3.0.3
+info:
+  title: Storefront API
+  version: 1.4.0
+  description: |
+    Public and back-office API of the demo shop platform: catalog, carts, orders,
+    payments, shipments, reviews, promo codes and the user back office.
+
+    The document is maintained by hand and is the contract of record for the
+    `storefront-api-spring` service. It is intentionally NOT generated from the running
+    application.
+  contact:
+    name: Shop Platform Team
+    email: platform@shop.example.com
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+servers:
+  - url: http://localhost:8080
+    description: Local developer instance (context-path не задан)
+  - url: https://api.shop.example.com
+    description: Production
+security:
+  - bearerAuth: []
+tags:
+  - name: catalog
+    description: Product catalog
+  - name: carts
+    description: Shopping carts
+  - name: orders
+    description: Customer orders
+  - name: payments
+    description: Payment authorization and refunds
+  - name: shipments
+    description: Delivery and shipping documents
+  - name: reviews
+    description: Customer product reviews
+  - name: promo
+    description: Promo codes and redemptions
+  - name: admin
+    description: Back-office user management
+paths:
+  /api/v1/products:
+    get:
+      operationId: listProducts
+      summary: List catalog products
+      tags:
+        - catalog
+      security: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Zero based page index
+          schema: &ref_13
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          required: false
+          description: Page size
+          schema: &ref_14
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: category
+          in: query
+          required: false
+          description: Filter by product category
+          schema:
+            type: string
+            enum: &ref_0
+              - ELECTRONICS
+              - BOOKS
+              - CLOTHING
+              - GROCERY
+              - HOME
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring match against the product title
+          schema:
+            type: string
+            maxLength: 120
+      responses:
+        '200':
+          description: Page of products
+          content:
+            application/json:
+              schema:
+                allOf: &ref_51
+                  - type: object
+                    required: &ref_15
+                      - page
+                      - size
+                      - totalElements
+                      - totalPages
+                    properties: &ref_16
+                      page:
+                        type: integer
+                        format: int32
+                      size:
+                        type: integer
+                        format: int32
+                      totalElements:
+                        type: integer
+                        format: int64
+                      totalPages:
+                        type: integer
+                        format: int32
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      content:
+                        type: array
+                        items:
+                          type: object
+                          required: &ref_5
+                            - id
+                            - sku
+                            - title
+                            - category
+                            - price
+                            - stock
+                          properties: &ref_6
+                            id:
+                              type: string
+                            sku:
+                              type: string
+                              pattern: ^SKU-[0-9]{5}$
+                            title:
+                              type: string
+                              maxLength: 120
+                            description:
+                              type: string
+                              maxLength: 2000
+                            category:
+                              type: string
+                              enum: *ref_0
+                            price:
+                              type: object
+                              required: &ref_3
+                                - amount
+                                - currency
+                              properties: &ref_4
+                                amount:
+                                  type: number
+                                  format: double
+                                  minimum: 0
+                                currency:
+                                  type: string
+                                  pattern: ^[A-Z]{3}$
+                                  example: RUB
+                            stock:
+                              type: integer
+                              format: int32
+                              minimum: 0
+                            tags:
+                              type: array
+                              maxItems: 10
+                              items:
+                                type: string
+                                maxLength: 24
+                            updatedAt:
+                              type: string
+                              format: date-time
+        '400':
+          description: The request payload or parameters failed validation
+          content: &ref_7
+            application/json:
+              schema:
+                type: object
+                required: &ref_1
+                  - code
+                  - message
+                  - timestamp
+                properties: &ref_2
+                  code:
+                    type: string
+                    example: VALIDATION_FAILED
+                  message:
+                    type: string
+                  path:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+                  details:
+                    type: array
+                    items:
+                      type: string
+        '500':
+          description: Unexpected server failure
+          content: &ref_8
+            application/json:
+              schema:
+                type: object
+                required: *ref_1
+                properties: *ref_2
+    post:
+      operationId: createProduct
+      summary: Create a catalog product
+      tags:
+        - catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_9
+                - sku
+                - title
+                - category
+                - price
+              properties: &ref_10
+                sku:
+                  type: string
+                  pattern: ^SKU-[0-9]{5}$
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 120
+                description:
+                  type: string
+                  maxLength: 2000
+                category:
+                  type: string
+                  enum: *ref_0
+                price:
+                  type: object
+                  required: *ref_3
+                  properties: *ref_4
+                stock:
+                  type: integer
+                  format: int32
+                  minimum: 0
+                tags:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: string
+                    maxLength: 24
+      responses:
+        '201':
+          description: Product created
+          headers:
+            Location:
+              description: URI of the created product
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_5
+                properties: *ref_6
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: &ref_18
+            application/json:
+              schema:
+                type: object
+                required: *ref_1
+                properties: *ref_2
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Product identifier
+        schema: &ref_12
+          type: string
+          maxLength: 40
+    get:
+      operationId: getProduct
+      summary: Get a single product
+      tags:
+        - catalog
+      security: []
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_5
+                properties: *ref_6
+        '404':
+          description: The requested resource does not exist
+          content: &ref_11
+            application/json:
+              schema:
+                type: object
+                required: *ref_1
+                properties: *ref_2
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    put:
+      operationId: replaceProduct
+      summary: Replace a product
+      tags:
+        - catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: *ref_9
+              properties: *ref_10
+      responses:
+        '200':
+          description: Product replaced
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_5
+                properties: *ref_6
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    delete:
+      operationId: deleteProduct
+      summary: Delete a product
+      tags:
+        - catalog
+      responses:
+        '204':
+          description: Product deleted
+        '403':
+          description: The caller is authenticated but not allowed to perform the operation
+          content: &ref_31
+            application/json:
+              schema:
+                type: object
+                required: *ref_1
+                properties: *ref_2
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/products/{id}/availability:
+    head:
+      operationId: checkProductAvailability
+      summary: Probe product stock availability
+      description: Returns 204 when the product has stock left, 404 otherwise. No response body.
+      tags:
+        - catalog
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product identifier
+          schema: *ref_12
+      responses:
+        '204':
+          description: Product is in stock
+          headers:
+            X-Stock-Available:
+              description: Availability flag duplicated as a header
+              schema:
+                type: string
+                enum:
+                  - 'true'
+                  - 'false'
+        '404':
+          description: Product is missing or out of stock
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/payments:
+    get:
+      operationId: listPayments
+      summary: List payments
+      tags:
+        - payments
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Zero based page index
+          schema: *ref_13
+        - name: size
+          in: query
+          required: false
+          description: Page size
+          schema: *ref_14
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: &ref_17
+              - PENDING
+              - AUTHORIZED
+              - CAPTURED
+              - REFUNDED
+              - DECLINED
+        - name: orderId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: Page of payments
+          content:
+            application/json:
+              schema:
+                allOf: &ref_69
+                  - type: object
+                    required: *ref_15
+                    properties: *ref_16
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      content:
+                        type: array
+                        items:
+                          type: object
+                          required: &ref_21
+                            - id
+                            - orderId
+                            - status
+                            - amount
+                            - method
+                          properties: &ref_22
+                            id:
+                              type: string
+                            orderId:
+                              type: string
+                            status:
+                              type: string
+                              enum: *ref_17
+                            amount:
+                              type: object
+                              required: *ref_3
+                              properties: *ref_4
+                            method:
+                              type: object
+                              description: 'Payment instrument. The `kind` field selects which group of properties carries data: CARD uses last4, expiry and brand; WALLET uses provider and walletId. Properties of the other group are omitted.'
+                              required: &ref_19
+                                - kind
+                              properties: &ref_20
+                                kind:
+                                  type: string
+                                  enum: &ref_64
+                                    - CARD
+                                    - WALLET
+                                last4:
+                                  type: string
+                                  description: Last four digits of the card, CARD only
+                                  pattern: ^[0-9]{4}$
+                                expiry:
+                                  type: string
+                                  description: Card expiry in MM/YY, CARD only
+                                  pattern: ^(0[1-9]|1[0-2])/[0-9]{2}$
+                                brand:
+                                  type: string
+                                  description: Card scheme, CARD only
+                                  enum:
+                                    - VISA
+                                    - MASTERCARD
+                                    - MIR
+                                provider:
+                                  type: string
+                                  description: Wallet provider, WALLET only
+                                  maxLength: 40
+                                walletId:
+                                  type: string
+                                  description: Wallet identifier, WALLET only
+                                  maxLength: 64
+                            providerReference:
+                              type: string
+                            createdAt:
+                              type: string
+                              format: date-time
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    post:
+      operationId: authorizePayment
+      summary: Authorize a payment for an order
+      tags:
+        - payments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_65
+                - orderId
+                - amount
+                - method
+              properties: &ref_66
+                orderId:
+                  type: string
+                  maxLength: 40
+                amount:
+                  type: object
+                  required: *ref_3
+                  properties: *ref_4
+                method:
+                  type: object
+                  description: 'Payment instrument. The `kind` field selects which group of properties carries data: CARD uses last4, expiry and brand; WALLET uses provider and walletId. Properties of the other group are omitted.'
+                  required: *ref_19
+                  properties: *ref_20
+                idempotencyKey:
+                  type: string
+                  maxLength: 120
+      responses:
+        '201':
+          description: Payment authorized
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_21
+                properties: *ref_22
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    options:
+      operationId: describePaymentOptions
+      summary: Discover supported payment operations and methods
+      tags:
+        - payments
+      security: []
+      responses:
+        '200':
+          description: Supported operations
+          headers:
+            Allow:
+              description: Allowed HTTP methods
+              schema:
+                type: string
+            X-Payment-Methods:
+              description: Comma separated list of supported payment method kinds
+              schema:
+                type: string
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/payments/{id}:
+    get:
+      operationId: getPayment
+      summary: Get a single payment
+      tags:
+        - payments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Payment identifier
+          schema: &ref_23
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: Payment
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_21
+                properties: *ref_22
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/payments/{id}/refund:
+    post:
+      operationId: refundPayment
+      summary: Refund a captured or authorized payment
+      tags:
+        - payments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Payment identifier
+          schema: *ref_23
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_67
+                - amount
+                - reason
+              properties: &ref_68
+                amount:
+                  type: object
+                  required: *ref_3
+                  properties: *ref_4
+                reason:
+                  type: string
+                  maxLength: 200
+      responses:
+        '200':
+          description: Payment refunded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_21
+                properties: *ref_22
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '409':
+          description: The operation conflicts with the current state of the resource
+          content: &ref_33
+            application/json:
+              schema:
+                type: object
+                required: *ref_1
+                properties: *ref_2
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/orders:
+    get:
+      operationId: listOrders
+      summary: List orders
+      tags:
+        - orders
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Zero based page index
+          schema: *ref_13
+        - name: size
+          in: query
+          required: false
+          description: Page size
+          schema: *ref_14
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: &ref_24
+              - NEW
+              - PAID
+              - PACKING
+              - SHIPPED
+              - DELIVERED
+              - CANCELLED
+        - name: customerEmail
+          in: query
+          required: false
+          schema:
+            type: string
+            format: email
+            maxLength: 160
+      responses:
+        '200':
+          description: Page of orders
+          content:
+            application/json:
+              schema:
+                allOf: &ref_58
+                  - type: object
+                    required: *ref_15
+                    properties: *ref_16
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      content:
+                        type: array
+                        items:
+                          type: object
+                          required: &ref_29
+                            - id
+                            - customerEmail
+                            - status
+                            - items
+                            - total
+                          properties: &ref_30
+                            id:
+                              type: string
+                            customerEmail:
+                              type: string
+                              format: email
+                            status:
+                              type: string
+                              enum: *ref_24
+                            items:
+                              type: array
+                              items:
+                                type: object
+                                required: &ref_25
+                                  - sku
+                                  - title
+                                  - quantity
+                                  - unitPrice
+                                properties: &ref_26
+                                  sku:
+                                    type: string
+                                    pattern: ^SKU-[0-9]{5}$
+                                  title:
+                                    type: string
+                                  quantity:
+                                    type: integer
+                                    format: int32
+                                    minimum: 1
+                                    maximum: 999
+                                  unitPrice:
+                                    type: object
+                                    required: *ref_3
+                                    properties: *ref_4
+                            total:
+                              type: object
+                              required: *ref_3
+                              properties: *ref_4
+                            shippingAddress:
+                              type: object
+                              required: &ref_27
+                                - country
+                                - city
+                                - street
+                                - postalCode
+                              properties: &ref_28
+                                country:
+                                  type: string
+                                  pattern: ^[A-Z]{2}$
+                                city:
+                                  type: string
+                                  maxLength: 80
+                                street:
+                                  type: string
+                                  maxLength: 160
+                                postalCode:
+                                  type: string
+                                  pattern: ^[0-9]{6}$
+                            promoCode:
+                              type: string
+                              pattern: ^[A-Z0-9]{4,16}$
+                            createdAt:
+                              type: string
+                              format: date-time
+                            updatedAt:
+                              type: string
+                              format: date-time
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    post:
+      operationId: createOrder
+      summary: Place a new order
+      tags:
+        - orders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_52
+                - customerEmail
+                - items
+                - shippingAddress
+              properties: &ref_53
+                customerEmail:
+                  type: string
+                  format: email
+                  maxLength: 160
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: *ref_25
+                    properties: *ref_26
+                shippingAddress:
+                  type: object
+                  required: *ref_27
+                  properties: *ref_28
+                promoCode:
+                  type: string
+                  pattern: ^[A-Z0-9]{4,16}$
+      responses:
+        '201':
+          description: Order created
+          headers:
+            Location:
+              description: URI of the created order
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_29
+                properties: *ref_30
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/orders/summary:
+    get:
+      operationId: getOrderSummary
+      summary: Aggregated order statistics for a date range
+      description: 'Requires the `X-Api-Version: 2` request header; version 1 clients are not routed here.'
+      tags:
+        - orders
+      parameters:
+        - name: X-Api-Version
+          in: header
+          required: true
+          description: Contract version selector, must be `2`
+          schema:
+            type: string
+            enum:
+              - '2'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Order summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: &ref_56
+                  - ordersCount
+                  - revenue
+                properties: &ref_57
+                  from:
+                    type: string
+                    format: date
+                  to:
+                    type: string
+                    format: date
+                  ordersCount:
+                    type: integer
+                    format: int64
+                  revenue:
+                    type: object
+                    required: *ref_3
+                    properties: *ref_4
+                  byStatus:
+                    type: object
+                    description: Order counters keyed by order status
+                    additionalProperties:
+                      type: integer
+                      format: int64
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/orders/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Order identifier
+        schema: &ref_32
+          type: string
+          maxLength: 40
+    get:
+      operationId: getOrder
+      summary: Get a single order
+      tags:
+        - orders
+      responses:
+        '200':
+          description: Order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_29
+                properties: *ref_30
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    delete:
+      operationId: deleteOrder
+      summary: Delete an order
+      tags:
+        - orders
+      responses:
+        '204':
+          description: Order deleted
+        '403':
+          description: The caller is authenticated but not allowed to perform the operation
+          content: *ref_31
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/orders/{id}/status:
+    put:
+      operationId: updateOrderStatus
+      summary: Move an order to a new status
+      tags:
+        - orders
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order identifier
+          schema: *ref_32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_54
+                - status
+              properties: &ref_55
+                status:
+                  type: string
+                  enum: *ref_24
+                comment:
+                  type: string
+                  maxLength: 300
+      responses:
+        '200':
+          description: Order status updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_29
+                properties: *ref_30
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '409':
+          description: The operation conflicts with the current state of the resource
+          content: *ref_33
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/orders/{id}/export:
+    get:
+      operationId: exportOrderInvoice
+      summary: Download the order invoice as PDF
+      tags:
+        - orders
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order identifier
+          schema: *ref_32
+        - name: action
+          in: query
+          required: true
+          description: Discriminating query parameter, must be `export`
+          schema:
+            type: string
+            enum:
+              - export
+      responses:
+        '200':
+          description: Invoice document
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/carts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Cart identifier
+        schema: &ref_36
+          type: string
+          maxLength: 40
+    get:
+      operationId: getCart
+      summary: Get a shopping cart
+      tags:
+        - carts
+      security: []
+      responses:
+        '200':
+          description: Cart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: &ref_34
+                  - id
+                  - items
+                  - subtotal
+                properties: &ref_35
+                  id:
+                    type: string
+                  customerEmail:
+                    type: string
+                    format: email
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: &ref_59
+                        - sku
+                        - quantity
+                        - unitPrice
+                      properties: &ref_60
+                        sku:
+                          type: string
+                          pattern: ^SKU-[0-9]{5}$
+                        title:
+                          type: string
+                        quantity:
+                          type: integer
+                          format: int32
+                          minimum: 1
+                          maximum: 99
+                        unitPrice:
+                          type: object
+                          required: *ref_3
+                          properties: *ref_4
+                  subtotal:
+                    type: object
+                    required: *ref_3
+                    properties: *ref_4
+                  promoCode:
+                    type: string
+                    pattern: ^[A-Z0-9]{4,16}$
+                  updatedAt:
+                    type: string
+                    format: date-time
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    patch:
+      operationId: patchCart
+      summary: Update cart owner or promo code
+      tags:
+        - carts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: &ref_63
+                customerEmail:
+                  type: string
+                  format: email
+                  maxLength: 160
+                promoCode:
+                  type: string
+                  pattern: ^[A-Z0-9]{4,16}$
+      responses:
+        '200':
+          description: Cart updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_34
+                properties: *ref_35
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/carts/{id}/items:
+    post:
+      operationId: addCartItem
+      summary: Add an item to the cart
+      tags:
+        - carts
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Cart identifier
+          schema: *ref_36
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_61
+                - sku
+                - quantity
+              properties: &ref_62
+                sku:
+                  type: string
+                  pattern: ^SKU-[0-9]{5}$
+                quantity:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 99
+      responses:
+        '200':
+          description: Cart with the item added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_34
+                properties: *ref_35
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/carts/{id}/items/{sku}:
+    delete:
+      operationId: removeCartItem
+      summary: Remove an item from the cart
+      tags:
+        - carts
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Cart identifier
+          schema: *ref_36
+        - name: sku
+          in: path
+          required: true
+          description: Stock keeping unit of the item to remove
+          schema:
+            type: string
+            pattern: ^SKU-[0-9]{5}$
+      responses:
+        '200':
+          description: Cart without the removed item
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_34
+                properties: *ref_35
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/shipments:
+    get:
+      operationId: listShipments
+      summary: List shipments
+      tags:
+        - shipments
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Zero based page index
+          schema: *ref_13
+        - name: size
+          in: query
+          required: false
+          description: Page size
+          schema: *ref_14
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: &ref_37
+              - CREATED
+              - HANDED_OVER
+              - IN_TRANSIT
+              - DELIVERED
+              - RETURNED
+        - name: carrier
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - CDEK
+              - POCHTA
+              - DHL
+              - BOXBERRY
+      responses:
+        '200':
+          description: Page of shipments
+          content:
+            application/json:
+              schema:
+                allOf: &ref_72
+                  - type: object
+                    required: *ref_15
+                    properties: *ref_16
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      content:
+                        type: array
+                        items:
+                          type: object
+                          required: &ref_38
+                            - id
+                            - orderId
+                            - carrier
+                            - status
+                            - destination
+                          properties: &ref_39
+                            id:
+                              type: string
+                            orderId:
+                              type: string
+                            carrier:
+                              type: string
+                              enum:
+                                - CDEK
+                                - POCHTA
+                                - DHL
+                                - BOXBERRY
+                            trackingNumber:
+                              type: string
+                            status:
+                              type: string
+                              enum: *ref_37
+                            destination:
+                              type: object
+                              required: *ref_27
+                              properties: *ref_28
+                            estimatedDelivery:
+                              type: string
+                              format: date
+                            documents:
+                              type: array
+                              description: Nested collection of attached shipping documents
+                              items:
+                                type: object
+                                required: &ref_41
+                                  - id
+                                  - kind
+                                  - fileName
+                                  - sizeBytes
+                                properties: &ref_42
+                                  id:
+                                    type: string
+                                  kind:
+                                    type: string
+                                    enum:
+                                      - WAYBILL
+                                      - INVOICE
+                                      - CUSTOMS
+                                  fileName:
+                                    type: string
+                                  sizeBytes:
+                                    type: integer
+                                    format: int64
+                                  uploadedAt:
+                                    type: string
+                                    format: date-time
+                            createdAt:
+                              type: string
+                              format: date-time
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    post:
+      operationId: createShipment
+      summary: Create a shipment for an order
+      tags:
+        - shipments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_70
+                - orderId
+                - carrier
+                - destination
+                - estimatedDelivery
+              properties: &ref_71
+                orderId:
+                  type: string
+                  maxLength: 40
+                carrier:
+                  type: string
+                  enum:
+                    - CDEK
+                    - POCHTA
+                    - DHL
+                    - BOXBERRY
+                destination:
+                  type: object
+                  required: *ref_27
+                  properties: *ref_28
+                estimatedDelivery:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Shipment created
+          headers:
+            Location:
+              description: URI of the created shipment
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_38
+                properties: *ref_39
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/shipments/{id}:
+    get:
+      operationId: getShipment
+      summary: Get a single shipment
+      tags:
+        - shipments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Shipment identifier
+          schema: &ref_40
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: Shipment
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_38
+                properties: *ref_39
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/shipments/{id}/documents:
+    post:
+      operationId: uploadShipmentDocument
+      summary: Attach a scanned document to a shipment
+      tags:
+        - shipments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Shipment identifier
+          schema: *ref_40
+        - name: kind
+          in: query
+          required: true
+          description: Document kind
+          schema:
+            type: string
+            enum:
+              - WAYBILL
+              - INVOICE
+              - CUSTOMS
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Document payload
+      responses:
+        '201':
+          description: Document attached
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_41
+                properties: *ref_42
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/shipments/{id}/invoice:
+    get:
+      operationId: getShipmentInvoice
+      summary: Render the invoice of a shipment as PDF
+      tags:
+        - shipments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Shipment identifier
+          schema: *ref_40
+      responses:
+        '200':
+          description: Invoice document
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/promo-codes:
+    get:
+      operationId: listPromoCodes
+      summary: List promo codes
+      tags:
+        - promo
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Zero based page index
+          schema: *ref_13
+        - name: size
+          in: query
+          required: false
+          description: Page size
+          schema: *ref_14
+      responses:
+        '200':
+          description: Page of promo codes
+          content:
+            application/json:
+              schema:
+                allOf: &ref_80
+                  - type: object
+                    required: *ref_15
+                    properties: *ref_16
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      content:
+                        type: array
+                        items:
+                          type: object
+                          required: &ref_43
+                            - id
+                            - code
+                            - discountPercent
+                            - validFrom
+                            - validTo
+                            - usageLimit
+                          properties: &ref_44
+                            id:
+                              type: string
+                            code:
+                              type: string
+                              pattern: ^[A-Z0-9]{4,16}$
+                            discountPercent:
+                              type: integer
+                              format: int32
+                              minimum: 1
+                              maximum: 90
+                            validFrom:
+                              type: string
+                              format: date
+                            validTo:
+                              type: string
+                              format: date
+                            usageLimit:
+                              type: integer
+                              format: int32
+                            usedCount:
+                              type: integer
+                              format: int32
+                            active:
+                              type: boolean
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    post:
+      operationId: createPromoCode
+      summary: Create a promo code
+      tags:
+        - promo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_76
+                - code
+                - discountPercent
+                - validFrom
+                - validTo
+                - usageLimit
+              properties: &ref_77
+                code:
+                  type: string
+                  pattern: ^[A-Z0-9]{4,16}$
+                discountPercent:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 90
+                validFrom:
+                  type: string
+                  format: date
+                validTo:
+                  type: string
+                  format: date
+                usageLimit:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 100000
+      responses:
+        '201':
+          description: Promo code created
+          headers:
+            Location:
+              description: URI of the created promo code
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_43
+                properties: *ref_44
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/promo-codes/{id}:
+    get:
+      operationId: getPromoCode
+      summary: Get a single promo code
+      tags:
+        - promo
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Promo code technical identifier
+          schema:
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: Promo code
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_43
+                properties: *ref_44
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/promo-codes/{code}/redeem:
+    post:
+      operationId: redeemPromoCode
+      summary: Redeem a promo code for an order
+      tags:
+        - promo
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: Human readable promo code
+          schema:
+            type: string
+            pattern: ^[A-Z0-9]{4,16}$
+        - name: orderId
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: Redemption result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: &ref_78
+                  - code
+                  - accepted
+                properties: &ref_79
+                  code:
+                    type: string
+                  accepted:
+                    type: boolean
+                  discountPercent:
+                    type: integer
+                    format: int32
+                  remainingUses:
+                    type: integer
+                    format: int32
+                  message:
+                    type: string
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/reviews:
+    get:
+      operationId: listReviews
+      summary: List product reviews
+      tags:
+        - reviews
+      security: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Zero based page index
+          schema: *ref_13
+        - name: size
+          in: query
+          required: false
+          description: Page size
+          schema: *ref_14
+        - name: productId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 40
+        - name: minRating
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+      responses:
+        '200':
+          description: Page of reviews
+          content:
+            application/json:
+              schema:
+                allOf: &ref_75
+                  - type: object
+                    required: *ref_15
+                    properties: *ref_16
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      content:
+                        type: array
+                        items:
+                          type: object
+                          required: &ref_45
+                            - id
+                            - productId
+                            - authorEmail
+                            - rating
+                            - text
+                            - published
+                          properties: &ref_46
+                            id:
+                              type: string
+                            productId:
+                              type: string
+                            authorEmail:
+                              type: string
+                              format: email
+                            rating:
+                              type: integer
+                              format: int32
+                              minimum: 1
+                              maximum: 5
+                            text:
+                              type: string
+                              maxLength: 4000
+                            published:
+                              type: boolean
+                            moderationNote:
+                              type: string
+                              maxLength: 500
+                            createdAt:
+                              type: string
+                              format: date-time
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    post:
+      operationId: createReview
+      summary: Publish a new product review
+      tags:
+        - reviews
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_73
+                - productId
+                - authorEmail
+                - rating
+                - text
+              properties: &ref_74
+                productId:
+                  type: string
+                  maxLength: 40
+                authorEmail:
+                  type: string
+                  format: email
+                  maxLength: 160
+                rating:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 5
+                text:
+                  type: string
+                  minLength: 10
+                  maxLength: 4000
+      responses:
+        '201':
+          description: Review accepted for moderation
+          headers:
+            Location:
+              description: URI of the created review
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_45
+                properties: *ref_46
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /api/v1/reviews/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Review identifier
+        schema:
+          type: string
+          maxLength: 40
+    get:
+      operationId: getReview
+      summary: Get a single review
+      tags:
+        - reviews
+      security: []
+      responses:
+        '200':
+          description: Review
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_45
+                properties: *ref_46
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+    delete:
+      operationId: deleteReview
+      summary: Delete a review
+      tags:
+        - reviews
+      responses:
+        '204':
+          description: Review deleted
+        '403':
+          description: The caller is authenticated but not allowed to perform the operation
+          content: *ref_31
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /admin/users:
+    get:
+      operationId: listUsers
+      summary: List back-office and customer accounts
+      tags:
+        - admin
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Zero based page index
+          schema: *ref_13
+        - name: size
+          in: query
+          required: false
+          description: Page size
+          schema: *ref_14
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: &ref_47
+              - CUSTOMER
+              - SUPPORT
+              - MANAGER
+              - ADMIN
+        - name: blocked
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Page of users
+          content:
+            application/json:
+              schema:
+                allOf: &ref_83
+                  - type: object
+                    required: *ref_15
+                    properties: *ref_16
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      content:
+                        type: array
+                        items:
+                          type: object
+                          required: &ref_48
+                            - id
+                            - email
+                            - role
+                          properties: &ref_49
+                            id:
+                              type: string
+                            email:
+                              type: string
+                              format: email
+                            displayName:
+                              type: string
+                              maxLength: 120
+                            role:
+                              type: string
+                              enum: *ref_47
+                            blocked:
+                              type: boolean
+                            registeredAt:
+                              type: string
+                              format: date-time
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '403':
+          description: The caller is authenticated but not allowed to perform the operation
+          content: *ref_31
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /admin/users/{id}:
+    get:
+      operationId: getUser
+      summary: Get a single account
+      tags:
+        - admin
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User identifier
+          schema: &ref_50
+            type: string
+            maxLength: 40
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_48
+                properties: *ref_49
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '403':
+          description: The caller is authenticated but not allowed to perform the operation
+          content: *ref_31
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+  /admin/users/{id}/role:
+    put:
+      operationId: changeUserRole
+      summary: Change the role of an account
+      tags:
+        - admin
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User identifier
+          schema: *ref_50
+        - name: X-Admin-Actor
+          in: header
+          required: false
+          description: Login of the operator performing the change, recorded in the audit trail
+          schema:
+            type: string
+            maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: &ref_81
+                - role
+              properties: &ref_82
+                role:
+                  type: string
+                  enum: *ref_47
+                justification:
+                  type: string
+                  maxLength: 200
+      responses:
+        '200':
+          description: Role changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: *ref_48
+                properties: *ref_49
+        '400':
+          description: The request payload or parameters failed validation
+          content: *ref_7
+        '401':
+          description: Access token is missing or invalid
+          content: *ref_18
+        '403':
+          description: The caller is authenticated but not allowed to perform the operation
+          content: *ref_31
+        '404':
+          description: The requested resource does not exist
+          content: *ref_11
+        '500':
+          description: Unexpected server failure
+          content: *ref_8
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Customer or operator access token issued by the shop identity provider
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Static back-office key, required for every /admin operation
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Zero based page index
+      schema: *ref_13
+    SizeParam:
+      name: size
+      in: query
+      required: false
+      description: Page size
+      schema: *ref_14
+    ProductIdParam:
+      name: id
+      in: path
+      required: true
+      description: Product identifier
+      schema: *ref_12
+    OrderIdParam:
+      name: id
+      in: path
+      required: true
+      description: Order identifier
+      schema: *ref_32
+    PaymentIdParam:
+      name: id
+      in: path
+      required: true
+      description: Payment identifier
+      schema: *ref_23
+    CartIdParam:
+      name: id
+      in: path
+      required: true
+      description: Cart identifier
+      schema: *ref_36
+    ShipmentIdParam:
+      name: id
+      in: path
+      required: true
+      description: Shipment identifier
+      schema: *ref_40
+    UserIdParam:
+      name: id
+      in: path
+      required: true
+      description: User identifier
+      schema: *ref_50
+  responses:
+    BadRequest:
+      description: The request payload or parameters failed validation
+      content: *ref_7
+    Unauthorized:
+      description: Access token is missing or invalid
+      content: *ref_18
+    Forbidden:
+      description: The caller is authenticated but not allowed to perform the operation
+      content: *ref_31
+    NotFound:
+      description: The requested resource does not exist
+      content: *ref_11
+    Conflict:
+      description: The operation conflicts with the current state of the resource
+      content: *ref_33
+    InternalError:
+      description: Unexpected server failure
+      content: *ref_8
+  schemas:
+    ErrorResponse:
+      type: object
+      required: *ref_1
+      properties: *ref_2
+    PageMeta:
+      type: object
+      required: *ref_15
+      properties: *ref_16
+    Money:
+      type: object
+      required: *ref_3
+      properties: *ref_4
+    Address:
+      type: object
+      required: *ref_27
+      properties: *ref_28
+    ProductCategory:
+      type: string
+      enum: *ref_0
+    Product:
+      type: object
+      required: *ref_5
+      properties: *ref_6
+    ProductRequest:
+      type: object
+      required: *ref_9
+      properties: *ref_10
+    ProductPage:
+      allOf: *ref_51
+    OrderStatus:
+      type: string
+      enum: *ref_24
+    OrderItem:
+      type: object
+      required: *ref_25
+      properties: *ref_26
+    Order:
+      type: object
+      required: *ref_29
+      properties: *ref_30
+    OrderCreateRequest:
+      type: object
+      required: *ref_52
+      properties: *ref_53
+    OrderStatusUpdateRequest:
+      type: object
+      required: *ref_54
+      properties: *ref_55
+    OrderSummary:
+      type: object
+      required: *ref_56
+      properties: *ref_57
+    OrderPage:
+      allOf: *ref_58
+    CartItem:
+      type: object
+      required: *ref_59
+      properties: *ref_60
+    Cart:
+      type: object
+      required: *ref_34
+      properties: *ref_35
+    CartItemRequest:
+      type: object
+      required: *ref_61
+      properties: *ref_62
+    CartPatchRequest:
+      type: object
+      properties: *ref_63
+    PaymentStatus:
+      type: string
+      enum: *ref_17
+    PaymentMethodKind:
+      type: string
+      enum: *ref_64
+    PaymentMethod:
+      type: object
+      description: 'Payment instrument. The `kind` field selects which group of properties carries data: CARD uses last4, expiry and brand; WALLET uses provider and walletId. Properties of the other group are omitted.'
+      required: *ref_19
+      properties: *ref_20
+    Payment:
+      type: object
+      required: *ref_21
+      properties: *ref_22
+    PaymentRequest:
+      type: object
+      required: *ref_65
+      properties: *ref_66
+    RefundRequest:
+      type: object
+      required: *ref_67
+      properties: *ref_68
+    PaymentPage:
+      allOf: *ref_69
+    ShipmentStatus:
+      type: string
+      enum: *ref_37
+    ShipmentDocument:
+      type: object
+      required: *ref_41
+      properties: *ref_42
+    Shipment:
+      type: object
+      required: *ref_38
+      properties: *ref_39
+    ShipmentCreateRequest:
+      type: object
+      required: *ref_70
+      properties: *ref_71
+    ShipmentPage:
+      allOf: *ref_72
+    Review:
+      type: object
+      required: *ref_45
+      properties: *ref_46
+    ReviewCreateRequest:
+      type: object
+      required: *ref_73
+      properties: *ref_74
+    ReviewPage:
+      allOf: *ref_75
+    PromoCode:
+      type: object
+      required: *ref_43
+      properties: *ref_44
+    PromoCodeCreateRequest:
+      type: object
+      required: *ref_76
+      properties: *ref_77
+    RedemptionResult:
+      type: object
+      required: *ref_78
+      properties: *ref_79
+    PromoCodePage:
+      allOf: *ref_80
+    UserRole:
+      type: string
+      enum: *ref_47
+    UserDto:
+      type: object
+      required: *ref_48
+      properties: *ref_49
+    UserRoleUpdateRequest:
+      type: object
+      required: *ref_81
+      properties: *ref_82
+    UserPage:
+      allOf: *ref_83
