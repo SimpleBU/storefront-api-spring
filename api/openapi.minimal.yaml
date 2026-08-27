@@ -1,0 +1,127 @@
+openapi: 3.0.3
+
+info:
+  title: Storefront API
+  description: >
+    Deliberately reduced contract used to isolate the comparison step.
+
+    It describes ONLY two of the endpoints the service exposes. Every other
+    endpoint of the application is undocumented here on purpose.
+  version: 1.4.0
+
+servers:
+  - url: http://localhost:8080
+    description: Local instance
+
+tags:
+  - name: catalog
+  - name: orders
+
+paths:
+
+  /api/v1/products:
+    get:
+      tags:
+        - catalog
+      summary: List catalog products
+      operationId: listProducts
+      responses:
+        '200':
+          description: Page of products
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+
+  /api/v1/orders:
+    post:
+      tags:
+        - orders
+      summary: Place a new order
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequest'
+      responses:
+        '201':
+          description: Created order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+
+components:
+  schemas:
+
+    Money:
+      type: object
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: number
+          example: 12990.00
+        currency:
+          type: string
+          example: RUB
+
+    Product:
+      type: object
+      required:
+        - id
+        - sku
+        - title
+      properties:
+        id:
+          type: string
+          example: prd-1001
+        sku:
+          type: string
+          example: SKU-10001
+        title:
+          type: string
+          example: Wireless headphones ANC
+        price:
+          $ref: '#/components/schemas/Money'
+
+    ProductPage:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        totalElements:
+          type: integer
+          format: int64
+          example: 5
+
+    OrderCreateRequest:
+      type: object
+      required:
+        - customerEmail
+      properties:
+        customerEmail:
+          type: string
+          example: anna@example.com
+
+    Order:
+      type: object
+      required:
+        - id
+        - status
+      properties:
+        id:
+          type: string
+          example: ord-5001
+        status:
+          type: string
+          example: NEW
+        total:
+          $ref: '#/components/schemas/Money'
